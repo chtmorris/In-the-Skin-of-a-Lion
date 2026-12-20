@@ -1,0 +1,4 @@
+node_modules/
+dist/
+PUBLISHED.txt
+.DS_Store
