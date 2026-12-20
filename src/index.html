@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23101520'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='%23f3c867'>L</text></svg>" />
+<title>In the Skin of a Lion — 1917 Toronto</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #090d14; color: #f2ead9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #game-canvas { display: block; width: 100vw; height: 100vh; }
+
+  /* Cinematic letterbox bars for Act I panoramic opening */
+  .cinema-bar {
+    position: fixed; left: 0; right: 0; height: 0; background: #040508;
+    z-index: 18; pointer-events: none; transition: height 0.65s ease;
+  }
+  #cinema-top { top: 0; }
+  #cinema-bottom { bottom: 0; }
+  body.cinema-active #cinema-top, body.cinema-active #cinema-bottom { height: 52px; }
+
+  #btn-skip {
+    position: fixed; top: 14px; right: 18px; z-index: 26;
+    background: rgba(14, 18, 26, 0.82); color: #f3c867;
+    border: 1px solid rgba(243, 200, 103, 0.55); border-radius: 999px;
+    padding: 6px 15px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  #btn-skip.show { opacity: 1; pointer-events: auto; }
+
+  /* Floating 3D-projected bystander street remarks */
+  #bystander-layer { position: fixed; inset: 0; pointer-events: none; z-index: 19; overflow: hidden; }
+  .bystander-bubble {
+    position: absolute; transform: translate(-50%, -100%);
+    background: rgba(10, 13, 19, 0.86); color: #f7e9cb;
+    border: 1px solid rgba(243, 200, 103, 0.55); border-radius: 8px;
+    padding: 5px 10px; font-size: 12px; font-style: italic; font-weight: 600;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.7);
+  }
+
+  /* Pain flash & cinematic fade */
+  #pain-vignette {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 15;
+    background: radial-gradient(circle at center, transparent 40%, rgba(190, 28, 18, 0.85) 100%);
+    transition: opacity 0.12s ease-out;
+  }
+  #fade-overlay {
+    position: fixed; inset: 0; background: #050608; pointer-events: none; opacity: 0; z-index: 40;
+    transition: opacity 0.42s ease;
+  }
+  #fade-overlay.on { opacity: 1; }
+
+  /* Title Screen */
+  #title-overlay {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+    background: linear-gradient(180deg, rgba(8,12,20,0.42) 0%, rgba(8,10,16,0.76) 65%, rgba(6,8,12,0.92) 100%);
+    transition: opacity 0.5s ease;
+  }
+  #title-overlay.hidden { opacity: 0; pointer-events: none; }
+  .eyebrow {
+    font-size: 12px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: #e6be6a; margin-bottom: 10px; font-weight: 700;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(32px, 6.2vw, 62px); font-weight: 700; letter-spacing: 0.04em;
+    color: #faf3e3; text-shadow: 0 6px 28px rgba(0,0,0,0.85);
+    line-height: 1.08; margin-bottom: 10px;
+  }
+  .subtitle-novel {
+    font-family: Georgia, serif; font-style: italic;
+    font-size: clamp(14px, 2.3vw, 18px); color: #cfc3ab;
+    max-width: 580px; line-height: 1.5; margin-bottom: 26px;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, #f3c867 0%, #c99232 100%);
+    color: #141008; border: none; border-radius: 8px;
+    padding: 14px 36px; font-size: 16px; font-weight: 800; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer;
+    box-shadow: 0 8px 26px rgba(235, 179, 68, 0.35);
+    transition: transform 0.14s ease, filter 0.14s ease;
+  }
+  .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  .btn-secondary {
+    background: rgba(24, 28, 36, 0.85); color: #f2ead9;
+    border: 1px solid rgba(230, 190, 106, 0.45); border-radius: 8px;
+    padding: 12px 24px; font-size: 14px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer;
+  }
+  .controls-card {
+    margin-top: 22px; background: rgba(12, 16, 24, 0.72);
+    border: 1px solid rgba(230, 190, 106, 0.22); border-radius: 10px;
+    padding: 12px 18px; max-width: 540px; font-size: 12.5px; color: #cbc2b0; line-height: 1.6;
+  }
+  .controls-card b { color: #f3c867; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.35s ease; }
+  #hud.show { opacity: 1; }
+  body.cinema-active #minimap-wrap, body.cinema-active #top-right { opacity: 0; transition: opacity 0.35s ease; }
+
+  #minimap-wrap {
+    position: absolute; top: 14px; left: 14px;
+    width: 148px; height: 148px; border-radius: 12px; overflow: hidden;
+    border: 2px solid rgba(230, 190, 106, 0.65);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    background: #0e1116; transition: opacity 0.35s ease;
+  }
+  #minimap-canvas { width: 100%; height: 100%; display: block; }
+
+  #top-right {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    max-width: calc(100vw - 184px); transition: opacity 0.35s ease;
+  }
+  .top-row { display: flex; align-items: center; gap: 8px; }
+  #act-tag {
+    background: rgba(12, 15, 22, 0.84); border: 1px solid rgba(230, 190, 106, 0.45);
+    padding: 5px 11px; border-radius: 6px; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.1em; color: #f3c867; text-transform: uppercase;
+  }
+  .icon-btn {
+    pointer-events: auto; width: 34px; height: 34px; border-radius: 8px;
+    background: rgba(12, 15, 22, 0.85); border: 1px solid rgba(230, 190, 106, 0.4);
+    color: #f2ead9; font-size: 15px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #objective-text {
+    background: rgba(10, 13, 19, 0.78); padding: 6px 11px; border-radius: 6px;
+    font-size: 12px; color: #ece4d3; text-align: right; line-height: 1.35;
+    border-right: 3px solid #f3c867;
+  }
+  .status-pill {
+    background: rgba(20, 26, 36, 0.84); border: 1px solid rgba(180, 196, 218, 0.3);
+    padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.08em; color: #c7d4e6; text-transform: uppercase;
+  }
+  .status-pill.warn { background: rgba(95, 58, 12, 0.88); border-color: #f3c867; color: #ffe3a3; }
+  .status-pill.danger { background: rgba(125, 20, 18, 0.9); border-color: #ff6b57; color: #ffd4cc; }
+
+  #gta-banner {
+    position: absolute; top: 20%; left: 50%; transform: translate(-50%, -14px);
+    text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    width: min(92vw, 680px);
+  }
+  #gta-banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #gta-banner-title {
+    font-family: Georgia, serif; font-size: clamp(22px, 4.4vw, 38px); font-weight: 800;
+    color: #f7c85c; letter-spacing: 0.06em; text-transform: uppercase;
+    text-shadow: 0 4px 18px rgba(0,0,0,0.95), 0 0 24px rgba(247,200,92,0.35);
+  }
+  #gta-banner-sub {
+    margin-top: 4px; font-size: clamp(12px, 2vw, 15px); color: #efe7d6;
+    letter-spacing: 0.08em; text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+  }
+
+  #action-prompt {
+    position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; cursor: pointer;
+    background: linear-gradient(180deg, rgba(243,200,103,0.98) 0%, rgba(196,138,42,0.98) 100%);
+    color: #120e07; font-weight: 800; font-size: 13.5px; letter-spacing: 0.08em;
+    padding: 10px 22px; border-radius: 999px; border: 2px solid #fff3cf;
+    box-shadow: 0 6px 22px rgba(0,0,0,0.65);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  #action-prompt.show { opacity: 1; pointer-events: auto; }
+
+  #subtitle-box {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    width: min(92vw, 680px); background: rgba(7, 9, 14, 0.88);
+    border: 1px solid rgba(230, 190, 106, 0.32); border-radius: 10px;
+    padding: 11px 18px; text-align: center;
+    opacity: 0; transition: opacity 0.28s ease; z-index: 25;
+  }
+  #subtitle-box.show { opacity: 1; }
+  body.cinema-active #subtitle-box { bottom: 62px; }
+  #subtitle-speaker {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #f3c867; margin-bottom: 3px;
+  }
+  #subtitle-text { font-size: 14px; line-height: 1.45; color: #f5efe2; }
+
+  #mobile-controls {
+    position: fixed; inset: 0; pointer-events: none; z-index: 22; display: none;
+  }
+  #mobile-controls.visible { display: block; }
+  body.cinema-active #mobile-controls { display: none !important; }
+  #joy-base {
+    position: absolute; bottom: 22px; left: 20px;
+    width: 110px; height: 110px; border-radius: 50%;
+    background: rgba(14, 18, 26, 0.52); border: 2px solid rgba(243, 200, 103, 0.45);
+    pointer-events: auto; display: flex; align-items: center; justify-content: center;
+  }
+  #joy-knob {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f7d47f, #b57b24);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+  }
+  #mobile-btns {
+    position: absolute; bottom: 24px; right: 18px;
+    display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+  }
+  .touch-btn {
+    min-width: 82px; height: 44px; padding: 0 14px; border-radius: 22px;
+    background: rgba(18, 22, 32, 0.78); border: 2px solid rgba(243, 200, 103, 0.65);
+    color: #f8ecd0; font-weight: 800; font-size: 11.5px; letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .touch-btn.gold { background: rgba(232, 180, 68, 0.92); color: #161006; border-color: #fff2cc; }
+
+  #mission-passed, #pause-modal {
+    position: fixed; inset: 0; z-index: 35;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: rgba(6, 8, 12, 0.8); opacity: 0; pointer-events: none; transition: opacity 0.35s ease;
+  }
+  #mission-passed.show, #pause-modal.show { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    background: rgba(14, 16, 22, 0.96); border: 1.5px solid rgba(243, 200, 103, 0.55);
+    border-radius: 14px; padding: 28px 26px; max-width: 480px; width: 100%; text-align: center;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.85);
+  }
+  .passed-heading {
+    font-family: Georgia, serif; font-size: 34px; font-weight: 800; color: #f7c85c;
+    letter-spacing: 0.08em; margin-bottom: 6px;
+  }
+  .passed-sub { font-size: 13px; color: #cfc3ab; margin-bottom: 18px; line-height: 1.55; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+
+  @media (max-width: 820px) {
+    #minimap-wrap { width: 108px; height: 108px; top: 10px; left: 10px; }
+    #top-right { top: 10px; right: 10px; max-width: calc(100vw - 132px); }
+    #objective-text { font-size: 11px; padding: 5px 8px; }
+    #subtitle-box { bottom: 148px; width: min(94vw, 480px); padding: 8px 12px; }
+    body.cinema-active #subtitle-box { bottom: 62px; }
+    #subtitle-text { font-size: 12.5px; }
+    #action-prompt { bottom: 235px; font-size: 12px; padding: 8px 16px; }
+    .bystander-bubble { font-size: 11px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="cinema-top" class="cinema-bar"></div>
+<div id="cinema-bottom" class="cinema-bar"></div>
+<button id="btn-skip">Skip Intro</button>
+<div id="bystander-layer"></div>
+<div id="pain-vignette"></div>
+<div id="fade-overlay"></div>
+
+<!-- Title Screen -->
+<div id="title-overlay">
+  <div class="eyebrow">Toronto, October 1917 • Based on Michael Ondaatje’s Novel</div>
+  <h1>IN THE SKIN OF A LION</h1>
+  <p class="subtitle-novel">
+    On a howling October night above the Don Valley, five lost nuns wander onto the unfinished Bloor Viaduct—and Macedonian daredevil Nicholas Temelcoff hangs on a rope in the dark below.
+  </p>
+  <button id="btn-start" class="btn-primary">Begin Mission</button>
+  <div class="controls-card">
+    <b>Desktop:</b> WASD / Arrows to Swing &amp; Walk &bull; Mouse Drag or Q/L to Orbit Camera &bull; Space/Shift to Lunge or Hurry &bull; <b>E / F</b> to Catch, Interact &amp; Drink<br/>
+    <b>Phone / Tablet:</b> Left Thumbstick to Move &bull; Drag Screen to Look &bull; Tap Action Buttons
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="minimap-wrap">
+    <canvas id="minimap-canvas" width="160" height="160"></canvas>
+  </div>
+  <div id="top-right">
+    <div class="top-row">
+      <div id="act-tag">ACT I — BLOOR VIADUCT</div>
+      <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)">🔊</button>
+      <button id="btn-pause" class="icon-btn" title="Pause / Controls (P)">☰</button>
+    </div>
+    <div id="objective-text">Hold steady on your rope beneath the bridge.</div>
+    <div id="status-pill" class="status-pill">WIND: RISING</div>
+  </div>
+
+  <div id="gta-banner">
+    <div id="gta-banner-title">ACT I</div>
+    <div id="gta-banner-sub">Toronto, 1917</div>
+  </div>
+
+  <button id="action-prompt">[E] INTERACT</button>
+
+  <div id="subtitle-box">
+    <div id="subtitle-speaker">NARRATOR</div>
+    <div id="subtitle-text"></div>
+  </div>
+</div>
+
+<!-- Mobile Touch Controls -->
+<div id="mobile-controls">
+  <div id="joy-base"><div id="joy-knob"></div></div>
+  <div id="mobile-btns">
+    <button id="btn-mobile-action" class="touch-btn gold">ACTION</button>
+    <button id="btn-mobile-boost" class="touch-btn">SWING</button>
+  </div>
+</div>
+
+<!-- Mission Passed -->
+<div id="mission-passed">
+  <div class="modal-card">
+    <div class="eyebrow">In the Skin of a Lion • 1917 Toronto</div>
+    <div class="passed-heading">MISSION PASSED</div>
+    <p class="passed-sub">
+      You caught her out of the Don Valley wind, endured a dislocated shoulder down Parliament Street amid stunned onlookers, and shared a quiet drink in the dark Macedonian patio of the Ohrida Lake Restaurant on Eastern Avenue.
+    </p>
+    <div class="btn-row">
+      <button id="btn-freeroam" class="btn-primary">Free Roam 1917 Toronto</button>
+      <button id="btn-replay" class="btn-secondary">Replay Mission</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause Modal -->
+<div id="pause-modal">
+  <div class="modal-card">
+    <div class="eyebrow">Paused</div>
+    <div class="passed-heading" style="font-size:26px;">1917 TORONTO</div>
+    <p class="passed-sub">
+      <b>WASD / Arrows / Stick:</b> Swing on rope &amp; Walk<br/>
+      <b>Mouse Drag / Q, L:</b> Orbit 3rd-Person Camera<br/>
+      <b>Space / Shift:</b> Lunge on Rope / Hurry<br/>
+      <b>E / F / Click Prompt:</b> Catch, Haul, Enter &amp; Drink<br/>
+      <b>R:</b> Instant Checkpoint Retry (Act II) &bull; <b>M:</b> Mute
+    </p>
+    <div class="btn-row">
+      <button id="btn-resume" class="btn-primary">Resume</button>
+      <button id="btn-restart" class="btn-secondary">Restart Mission</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUNDLE_SCRIPT -->
+</body>
+</html>
